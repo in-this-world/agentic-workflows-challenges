@@ -1,22 +1,25 @@
+export type TaskStatus = 'todo' | 'in-progress' | 'done';
+export type TaskPriority = 'low' | 'medium' | 'high';
+
 export interface Task {
   id: string;
   title: string;
-  status: 'todo' | 'in-progress' | 'done';
-  priority: 'low' | 'medium' | 'high';
+  status: TaskStatus;
+  priority: TaskPriority;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface CreateTaskInput {
   title: string;
-  status?: 'todo' | 'in-progress' | 'done';
-  priority?: 'low' | 'medium' | 'high';
+  status?: TaskStatus;
+  priority?: TaskPriority;
 }
 
 export interface UpdateTaskInput {
   title?: string;
-  status?: 'todo' | 'in-progress' | 'done';
-  priority?: 'low' | 'medium' | 'high';
+  status?: TaskStatus;
+  priority?: TaskPriority;
 }
 
 const API_BASE_URL = 'http://localhost:3000';

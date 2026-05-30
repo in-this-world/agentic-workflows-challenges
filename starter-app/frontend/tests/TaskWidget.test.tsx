@@ -463,7 +463,36 @@ describe('TaskWidget', () => {
       // Assert
       expect(api.updateTask).not.toHaveBeenCalled();
       await waitFor(() => {
+        expect(screen.getByText(/title is required/i)).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: /edit task/i })).toBeInTheDocument();
+      });
+    });
+
+    it('should show validation error when editing title to more than 200 characters', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+      const longTitle = 'a'.repeat(201);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
         expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      const editInput = screen.getByDisplayValue('Task 1');
+      await userEvent.clear(editInput);
+      await userEvent.type(editInput, longTitle);
+      fireEvent.blur(editInput);
+
+      // Assert
+      expect(api.updateTask).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(screen.getByText(/characters or less/i)).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: /edit task/i })).toBeInTheDocument();
       });
     });
   });

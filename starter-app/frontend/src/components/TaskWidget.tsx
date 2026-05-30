@@ -1,51 +1,52 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import * as api from '../services/api';
 import type { Task } from '../services/api';
 
-// INTENTIONAL FLAW #4: Business logic directly in component (no separation of concerns)
-// INTENTIONAL FLAW #7: Magic strings scattered throughout
-export const TaskWidget = () => {
+export const TaskWidget = (): React.ReactElement => {
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [newTaskTitle, setNewTaskTitle] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState('');
+  const [editingTitle, setEditingTitle] = useState<string>('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // INTENTIONAL FLAW #1: Unnecessary re-renders - no memoization
-  const filteredTasks = tasks.filter((task) => {
-    if (statusFilter === 'all') return true;
-    return task.status === statusFilter;
-  });
+  // Memoized filtering to prevent unnecessary calculations and re-renders
+  const filteredTasks = useMemo((): Task[] => {
+    return tasks.filter((task) => {
+      if (statusFilter === 'all') return true;
+      return task.status === statusFilter;
+    });
+  }, [tasks, statusFilter]);
 
-  // INTENTIONAL FLAW #4: Business logic in component instead of custom hook or service
-  useEffect(() => {
-    loadTasks();
-  }, []);
-
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(null);
     try {
       const data = await api.fetchTasks();
       setTasks(data);
     } catch (err) {
-      // INTENTIONAL FLAW #8: Inconsistent error handling
       setError('Error loading tasks');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // INTENTIONAL FLAW #3: No debouncing for form submission
-  const handleCreateTask = async (e: React.FormEvent) => {
+  useEffect(() => {
+    loadTasks();
+  }, [loadTasks]);
+
+  const handleCreateTask = useCallback(async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
 
-    // INTENTIONAL FLAW #9: Duplicated validation (also exists in backend)
-    if (!newTaskTitle.trim()) {
+    const trimmedTitle = newTaskTitle.trim();
+    if (!trimmedTitle) {
       setValidationError('Title is required');
+      return;
+    }
+    if (trimmedTitle.length > 200) {
+      setValidationError('Title must be 200 characters or less');
       return;
     }
 
@@ -53,59 +54,67 @@ export const TaskWidget = () => {
     setLoading(true);
     setError(null);
     try {
-      const newTask = await api.createTask({ title: newTaskTitle });
-      // INTENTIONAL FLAW #1: Causes unnecessary re-render of entire list
-      setTasks([...tasks, newTask]);
+      const newTask = await api.createTask({ title: trimmedTitle });
+      setTasks((prevTasks) => [...prevTasks, newTask]);
       setNewTaskTitle('');
     } catch (err) {
-      // INTENTIONAL FLAW #8: Different error message format
       setError('Error creating task');
     } finally {
       setLoading(false);
     }
-  };
+  }, [newTaskTitle]);
 
-  const handleStartEdit = (task: Task) => {
+  const handleEdit = useCallback((task: Task): void => {
     setEditingTaskId(task.id);
     setEditingTitle(task.title);
-  };
+    setValidationError(null);
+  }, []);
 
-  const handleCancelEdit = () => {
+  const handleCancel = useCallback((): void => {
     setEditingTaskId(null);
     setEditingTitle('');
-  };
+    setValidationError(null);
+  }, []);
 
-  const handleSaveEdit = async (taskId: string) => {
-    // INTENTIONAL FLAW #9: Duplicated validation
-    if (!editingTitle.trim()) {
-      handleCancelEdit();
+  const handleSave = useCallback(async (taskId: string): Promise<void> => {
+    const trimmedTitle = editingTitle.trim();
+    if (!trimmedTitle) {
+      setValidationError('Title is required');
+      return;
+    }
+    if (trimmedTitle.length > 200) {
+      setValidationError('Title must be 200 characters or less');
       return;
     }
 
+    setValidationError(null);
+    setLoading(true);
+    setError(null);
     try {
-      const updatedTask = await api.updateTask(taskId, { title: editingTitle });
-      // INTENTIONAL FLAW #1: Updates entire tasks array causing re-render
-      setTasks(tasks.map((t) => (t.id === taskId ? updatedTask : t)));
+      const updatedTask = await api.updateTask(taskId, { title: trimmedTitle });
+      setTasks((prevTasks) => prevTasks.map((t) => (t.id === taskId ? updatedTask : t)));
       setEditingTaskId(null);
       setEditingTitle('');
     } catch (err) {
       setError('Error updating task');
+      // Keep edit mode active on network failure as per guidelines
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [editingTitle]);
 
-  const handleKeyDown = (e: React.KeyboardEvent, taskId: string) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent, taskId: string): void => {
     if (e.key === 'Enter') {
-      handleSaveEdit(taskId);
+      handleSave(taskId);
     } else if (e.key === 'Escape') {
-      handleCancelEdit();
+      handleCancel();
     }
-  };
+  }, [handleSave, handleCancel]);
 
-  const handleRetry = () => {
+  const handleRetry = useCallback((): void => {
     loadTasks();
-  };
+  }, [loadTasks]);
 
-  // INTENTIONAL FLAW #7: Magic strings for status values
   return (
     <div className="task-widget">
       <h1>Task Manager</h1>
@@ -113,7 +122,7 @@ export const TaskWidget = () => {
       {error && (
         <div className="error" role="alert">
           {error}
-          <button onClick={handleRetry}>Retry</button>
+          <button type="button" onClick={handleRetry}>Retry</button>
         </div>
       )}
 
@@ -123,7 +132,6 @@ export const TaskWidget = () => {
         </div>
       )}
 
-      {/* INTENTIONAL FLAW #4: Form logic mixed with display logic */}
       <form onSubmit={handleCreateTask}>
         <input
           type="text"
@@ -138,9 +146,9 @@ export const TaskWidget = () => {
         </button>
       </form>
 
-      {/* INTENTIONAL FLAW #7: Magic strings for filter values */}
       <div className="filters">
         <button
+          type="button"
           onClick={() => setStatusFilter('all')}
           aria-label="Filter tasks: all"
           aria-pressed={statusFilter === 'all'}
@@ -148,6 +156,7 @@ export const TaskWidget = () => {
           All Tasks
         </button>
         <button
+          type="button"
           onClick={() => setStatusFilter('todo')}
           aria-label="Filter tasks: todo"
           aria-pressed={statusFilter === 'todo'}
@@ -155,6 +164,7 @@ export const TaskWidget = () => {
           Todo Tasks
         </button>
         <button
+          type="button"
           onClick={() => setStatusFilter('in-progress')}
           aria-label="Filter tasks: in-progress"
           aria-pressed={statusFilter === 'in-progress'}
@@ -162,6 +172,7 @@ export const TaskWidget = () => {
           In Progress Tasks
         </button>
         <button
+          type="button"
           onClick={() => setStatusFilter('done')}
           aria-label="Filter tasks: done"
           aria-pressed={statusFilter === 'done'}
@@ -169,6 +180,7 @@ export const TaskWidget = () => {
           Done Tasks
         </button>
         <button
+          type="button"
           onClick={() => setStatusFilter('all')}
           aria-label="Clear filter"
         >
@@ -178,7 +190,6 @@ export const TaskWidget = () => {
 
       {loading && <div role="status" aria-live="polite">Loading...</div>}
 
-      {/* INTENTIONAL FLAW #2: No memoization - TaskList re-renders unnecessarily */}
       <ul className="task-list" role="list">
         {filteredTasks.length === 0 && !loading && (
           <li className="empty-state">
@@ -192,20 +203,42 @@ export const TaskWidget = () => {
                 type="text"
                 value={editingTitle}
                 onChange={(e) => setEditingTitle(e.target.value)}
-                onBlur={() => handleSaveEdit(task.id)}
+                onBlur={() => handleSave(task.id)}
                 onKeyDown={(e) => handleKeyDown(e, task.id)}
                 aria-label={`Edit task: ${task.title}`}
                 autoFocus
+                disabled={loading}
               />
             ) : (
-              <div onClick={() => handleStartEdit(task)}>
-                <span className="task-title">{task.title}</span>
+              <div className="task-display">
+                <span
+                  className="task-title"
+                  onClick={() => handleEdit(task)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleEdit(task);
+                    }
+                  }}
+                >
+                  {task.title}
+                </span>
                 <span className="task-status" data-status={task.status}>
                   Status: {task.status}
                 </span>
                 <span className="task-priority" data-priority={task.priority}>
                   Priority: {task.priority}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => handleEdit(task)}
+                  aria-label="Edit task"
+                  className="edit-button"
+                >
+                  Edit
+                </button>
               </div>
             )}
           </li>
