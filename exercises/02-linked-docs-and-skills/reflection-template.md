@@ -14,7 +14,7 @@
 - **Time crafting prompts**: _______ minutes
 - **Average prompt length**: _______ lines
 - **Total prompts**: _______
-- **Time to completion**: _______ minutes
+- **Time to completion**: 4 minutes
 
 ### Guideline Compliance
 
