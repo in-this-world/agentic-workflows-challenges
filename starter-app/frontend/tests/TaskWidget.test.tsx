@@ -364,6 +364,46 @@ describe('TaskWidget', () => {
       expect(editInput).toHaveFocus();
     });
 
+    it('should enter edit mode when pressing Enter on task item', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskItem = screen.getByRole('button', { name: 'Edit task: Task 1' });
+      fireEvent.keyDown(taskItem, { key: 'Enter' });
+
+      // Assert
+      const editInput = screen.getByDisplayValue('Task 1');
+      expect(editInput).toBeInTheDocument();
+      expect(editInput).toHaveFocus();
+    });
+
+    it('should enter edit mode when pressing Space on task item', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskItem = screen.getByRole('button', { name: 'Edit task: Task 1' });
+      fireEvent.keyDown(taskItem, { key: ' ' });
+
+      // Assert
+      const editInput = screen.getByDisplayValue('Task 1');
+      expect(editInput).toBeInTheDocument();
+      expect(editInput).toHaveFocus();
+    });
+
     it('should save edited task title on blur', async () => {
       // Arrange
       vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);

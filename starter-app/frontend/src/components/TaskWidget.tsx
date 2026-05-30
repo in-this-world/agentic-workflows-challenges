@@ -123,7 +123,7 @@ export const TaskWidget = () => {
       )}
 
       {validationError && (
-        <div className="validation-error" role="alert">
+        <div className="validation-error" role="alert" id="edit-title-error">
           {validationError}
         </div>
       )}
@@ -136,6 +136,9 @@ export const TaskWidget = () => {
           onChange={(e) => setNewTaskTitle(e.target.value)}
           placeholder="New task title"
           aria-label="New task title"
+          aria-required="true"
+          aria-invalid={!!validationError}
+          aria-describedby={validationError ? 'edit-title-error' : undefined}
           disabled={loading}
         />
         <button type="submit" disabled={loading} aria-label="Create task">
@@ -200,10 +203,24 @@ export const TaskWidget = () => {
                 onBlur={() => handleSaveEdit(task.id)}
                 onKeyDown={(e) => handleKeyDown(e, task.id)}
                 aria-label={`Edit task: ${task.title}`}
+                aria-required="true"
+                aria-invalid={!!validationError}
+                aria-describedby={validationError ? 'edit-title-error' : undefined}
                 autoFocus
               />
             ) : (
-              <div onClick={() => handleStartEdit(task)}>
+              <div
+                onClick={() => handleStartEdit(task)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleStartEdit(task);
+                  }
+                }}
+                tabIndex={0}
+                role="button"
+                aria-label={`Edit task: ${task.title}`}
+              >
                 <span className="task-title">{task.title}</span>
                 <span className="task-status" data-status={task.status}>
                   Status: {task.status}
