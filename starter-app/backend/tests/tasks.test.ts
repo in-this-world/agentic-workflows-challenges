@@ -109,7 +109,7 @@ describe('Task API', () => {
       // Assert
       expect(response.status).toBe(400);
       expect(response.body).toHaveProperty('error');
-      expect(response.body.error).toContain('title');
+      expect(response.body.error).toBe('Title is required and must be between 1 and 200 characters');
     });
 
     it('should return 400 when title is empty string', async () => {
@@ -121,7 +121,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('title');
+      expect(response.body.error).toBe('Title is required and must be between 1 and 200 characters');
     });
 
     it('should return 400 when title is only whitespace', async () => {
@@ -133,7 +133,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('title');
+      expect(response.body.error).toBe('Title is required and must be between 1 and 200 characters');
     });
 
     it('should return 400 when title exceeds 200 characters', async () => {
@@ -146,7 +146,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('200');
+      expect(response.body.error).toBe('Title is required and must be between 1 and 200 characters');
     });
 
     it('should return 400 when status is invalid', async () => {
@@ -158,7 +158,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/status/i);
+      expect(response.body.error).toBe('Status must be one of: todo, in-progress, done');
     });
 
     it('should return 400 when priority is invalid', async () => {
@@ -170,7 +170,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/priority/i);
+      expect(response.body.error).toBe('Priority must be one of: low, medium, high');
     });
 
     it('should accept valid status values', async () => {
@@ -321,7 +321,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toContain('title');
+      expect(response.body.error).toBe('Title must be between 1 and 200 characters');
     });
 
     it('should return 400 when status is invalid', async () => {
@@ -338,7 +338,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/status/i);
+      expect(response.body.error).toBe('Status must be one of: todo, in-progress, done');
     });
 
     it('should return 400 when priority is invalid', async () => {
@@ -355,7 +355,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/priority/i);
+      expect(response.body.error).toBe('Priority must be one of: low, medium, high');
     });
 
     it('should return 400 when no valid fields provided', async () => {
@@ -372,7 +372,7 @@ describe('Task API', () => {
 
       // Assert
       expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/no valid fields/i);
+      expect(response.body.error).toBe('No valid fields to update');
     });
 
     it('should update updatedAt timestamp', async () => {

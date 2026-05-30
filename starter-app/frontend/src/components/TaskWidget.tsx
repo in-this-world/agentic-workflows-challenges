@@ -66,24 +66,29 @@ export const TaskWidget = () => {
   };
 
   const handleStartEdit = (task: Task) => {
+    setValidationError(null);
     setEditingTaskId(task.id);
     setEditingTitle(task.title);
   };
 
   const handleCancelEdit = () => {
+    setValidationError(null);
     setEditingTaskId(null);
     setEditingTitle('');
   };
 
   const handleSaveEdit = async (taskId: string) => {
-    // INTENTIONAL FLAW #9: Duplicated validation
-    if (!editingTitle.trim()) {
-      handleCancelEdit();
+    const trimmedTitle = editingTitle.trim();
+    if (!trimmedTitle || trimmedTitle.length > 200) {
+      setValidationError('Title must be between 1 and 200 characters');
+      setEditingTaskId(null);
+      setEditingTitle('');
       return;
     }
 
     try {
-      const updatedTask = await api.updateTask(taskId, { title: editingTitle });
+      setValidationError(null);
+      const updatedTask = await api.updateTask(taskId, { title: trimmedTitle });
       // INTENTIONAL FLAW #1: Updates entire tasks array causing re-render
       setTasks(tasks.map((t) => (t.id === taskId ? updatedTask : t)));
       setEditingTaskId(null);

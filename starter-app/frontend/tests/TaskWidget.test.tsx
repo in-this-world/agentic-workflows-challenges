@@ -466,6 +466,107 @@ describe('TaskWidget', () => {
         expect(screen.getByText('Task 1')).toBeInTheDocument();
       });
     });
+
+    it('should show validation error when saving empty title', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      const editInput = screen.getByDisplayValue('Task 1');
+      await userEvent.clear(editInput);
+      fireEvent.blur(editInput);
+
+      // Assert
+      expect(api.updateTask).not.toHaveBeenCalled();
+      expect(screen.getByText('Title must be between 1 and 200 characters')).toBeInTheDocument();
+    });
+
+    it('should show validation error when saving title longer than 200 characters', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      const editInput = screen.getByDisplayValue('Task 1');
+      await userEvent.clear(editInput);
+      await userEvent.type(editInput, 'a'.repeat(201));
+      fireEvent.blur(editInput);
+
+      // Assert
+      expect(api.updateTask).not.toHaveBeenCalled();
+      expect(screen.getByText('Title must be between 1 and 200 characters')).toBeInTheDocument();
+    });
+
+    it('should clear validation error when entering edit mode', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Cause a validation error by adding an empty task
+      const submitButton = screen.getByRole('button', { name: /create/i });
+      fireEvent.click(submitButton);
+      expect(screen.getByText(/title.*required/i)).toBeInTheDocument();
+
+      // Enter edit mode
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      // Assert validation error is cleared
+      expect(screen.queryByText(/title.*required/i)).not.toBeInTheDocument();
+    });
+
+    it('should clear validation error when canceling edit', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      const editInput = screen.getByDisplayValue('Task 1');
+      await userEvent.clear(editInput);
+      fireEvent.blur(editInput);
+
+      // Assert validation error is shown
+      expect(screen.getByText('Title must be between 1 and 200 characters')).toBeInTheDocument();
+
+      // Enter edit mode and then cancel
+      fireEvent.click(screen.getByText('Task 1'));
+      const editInput2 = screen.getByDisplayValue('Task 1');
+      await userEvent.type(editInput2, '{Escape}');
+
+      // Assert validation error is cleared
+      expect(screen.queryByText('Title must be between 1 and 200 characters')).not.toBeInTheDocument();
+    });
   });
 
   describe('Loading State', () => {
