@@ -65,35 +65,45 @@ export const TaskWidget = () => {
     }
   };
 
-  const handleStartEdit = (task: Task) => {
+  const handleStartEdit = (task: Task): void => {
     setEditingTaskId(task.id);
     setEditingTitle(task.title);
+    setValidationError(null);
+    setError(null);
   };
 
-  const handleCancelEdit = () => {
+  const handleCancelEdit = (): void => {
     setEditingTaskId(null);
     setEditingTitle('');
   };
 
-  const handleSaveEdit = async (taskId: string) => {
-    // INTENTIONAL FLAW #9: Duplicated validation
-    if (!editingTitle.trim()) {
+  const handleSaveEdit = async (taskId: string): Promise<void> => {
+    const trimmedTitle = editingTitle.trim();
+    if (!trimmedTitle) {
+      setValidationError('Title is required');
+      handleCancelEdit();
+      return;
+    }
+
+    if (trimmedTitle.length > 200) {
+      setValidationError('Title must be 200 characters or less');
       handleCancelEdit();
       return;
     }
 
     try {
-      const updatedTask = await api.updateTask(taskId, { title: editingTitle });
+      const updatedTask = await api.updateTask(taskId, { title: trimmedTitle });
       // INTENTIONAL FLAW #1: Updates entire tasks array causing re-render
       setTasks(tasks.map((t) => (t.id === taskId ? updatedTask : t)));
       setEditingTaskId(null);
       setEditingTitle('');
+      setValidationError(null);
     } catch (err) {
       setError('Error updating task');
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent, taskId: string) => {
+  const handleKeyDown = (e: React.KeyboardEvent, taskId: string): void => {
     if (e.key === 'Enter') {
       handleSaveEdit(taskId);
     } else if (e.key === 'Escape') {
@@ -101,7 +111,7 @@ export const TaskWidget = () => {
     }
   };
 
-  const handleRetry = () => {
+  const handleRetry = (): void => {
     loadTasks();
   };
 
@@ -118,7 +128,7 @@ export const TaskWidget = () => {
       )}
 
       {validationError && (
-        <div className="validation-error" role="alert">
+        <div className="validation-error" role="alert" id="validation-error">
           {validationError}
         </div>
       )}
@@ -195,11 +205,29 @@ export const TaskWidget = () => {
                 onBlur={() => handleSaveEdit(task.id)}
                 onKeyDown={(e) => handleKeyDown(e, task.id)}
                 aria-label={`Edit task: ${task.title}`}
+                aria-invalid={!!validationError}
+                aria-describedby={validationError ? 'validation-error' : undefined}
                 autoFocus
               />
             ) : (
-              <div onClick={() => handleStartEdit(task)}>
-                <span className="task-title">{task.title}</span>
+              <div>
+                <button
+                  type="button"
+                  className="task-title-btn"
+                  onClick={() => handleStartEdit(task)}
+                  aria-label={`Edit task: ${task.title}`}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    font: 'inherit',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span className="task-title">{task.title}</span>
+                </button>
                 <span className="task-status" data-status={task.status}>
                   Status: {task.status}
                 </span>

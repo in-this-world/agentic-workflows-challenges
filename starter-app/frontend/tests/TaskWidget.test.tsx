@@ -466,6 +466,53 @@ describe('TaskWidget', () => {
         expect(screen.getByText('Task 1')).toBeInTheDocument();
       });
     });
+
+    it('should show validation error when title is empty during editing', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      const editInput = screen.getByDisplayValue('Task 1');
+      await userEvent.clear(editInput);
+      fireEvent.blur(editInput);
+
+      // Assert
+      expect(api.updateTask).not.toHaveBeenCalled();
+      expect(screen.getByText(/title.*required/i)).toBeInTheDocument();
+    });
+
+    it('should show validation error when title is too long during editing', async () => {
+      // Arrange
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+      const longTitle = 'a'.repeat(201);
+
+      // Act
+      render(<TaskWidget />);
+
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      const taskTitle = screen.getByText('Task 1');
+      fireEvent.click(taskTitle);
+
+      const editInput = screen.getByDisplayValue('Task 1');
+      fireEvent.change(editInput, { target: { value: longTitle } });
+      fireEvent.blur(editInput);
+
+      // Assert
+      expect(api.updateTask).not.toHaveBeenCalled();
+      expect(screen.getByText(/200 characters or less/i)).toBeInTheDocument();
+    });
   });
 
   describe('Loading State', () => {
