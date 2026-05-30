@@ -4,8 +4,13 @@ import { v4 as uuidv4 } from 'uuid';
 class TaskStore {
   private tasks: Map<string, Task> = new Map();
 
-  getAllTasks(): Task[] {
-    return Array.from(this.tasks.values());
+  getAllTasks(sortBy?: 'priority' | 'createdAt'): Task[] {
+    const tasks = Array.from(this.tasks.values());
+    if (sortBy === 'priority') {
+      const priorityWeight = { high: 3, medium: 2, low: 1 };
+      return tasks.sort((a, b) => priorityWeight[b.priority] - priorityWeight[a.priority]);
+    }
+    return tasks.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   getTaskById(id: string): Task | undefined {

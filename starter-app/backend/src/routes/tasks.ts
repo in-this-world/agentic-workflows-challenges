@@ -6,8 +6,9 @@ export const tasksRouter = Router();
 
 // INTENTIONAL FLAW #9: Magic strings instead of constants
 // INTENTIONAL FLAW #10: Duplicated validation logic
-tasksRouter.get('/tasks', (_req: Request, res: Response) => {
-  const tasks = taskStore.getAllTasks();
+tasksRouter.get('/tasks', (req: Request, res: Response) => {
+  const sortBy = req.query.sortBy as 'priority' | 'createdAt' | undefined;
+  const tasks = taskStore.getAllTasks(sortBy);
   res.json(tasks);
 });
 
