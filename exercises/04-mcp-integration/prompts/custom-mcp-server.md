@@ -153,8 +153,11 @@ Add more useful tools:
 
 **Was it worth building?**:
 - Did the custom tools provide value?
+Yes Accuracy and Fast
 - Could you accomplish the same without them?
+Yes, but would be wasting token
 - Was the development time justified?
+Yes, it's relatively fast and with help me Codnig Agent, I see this suitable for repatable task. 
 
 **Tool design lessons**:
 - What made tools easy/hard for agent to use?
