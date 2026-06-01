@@ -620,4 +620,269 @@ describe('TaskWidget', () => {
       });
     });
   });
+
+  describe('Task Deletion with Undo', () => {
+    beforeEach(() => {
+      vi.mocked(api.fetchTasks).mockResolvedValue(mockTasks);
+      vi.mocked(api.deleteTask).mockResolvedValue();
+      vi.mocked(api.createTask).mockImplementation((input) => Promise.resolve({
+        id: `restored-${Math.random()}`,
+        title: input.title,
+        status: input.status || 'todo',
+        priority: input.priority || 'medium',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }));
+    });
+
+    it('should delete a task and remove it from the list when the delete button is clicked', async () => {
+      // Arrange
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Act
+      const deleteBtn = screen.getByRole('button', { name: /delete task 1/i });
+      fireEvent.click(deleteBtn);
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+        expect(api.deleteTask).toHaveBeenCalledWith('1');
+      });
+    });
+
+    it('should display an undo banner with an undo button after a task is deleted', async () => {
+      // Arrange
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Act
+      const deleteBtn = screen.getByRole('button', { name: /delete task 1/i });
+      fireEvent.click(deleteBtn);
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent(/task deleted/i);
+        expect(screen.getByRole('button', { name: /undo/i })).toBeInTheDocument();
+      });
+    });
+
+    it('should restore the deleted task and put it back in the list when the undo button is clicked', async () => {
+      // Arrange
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Act 1: Delete task
+      const deleteBtn = screen.getByRole('button', { name: /delete task 1/i });
+      fireEvent.click(deleteBtn);
+
+      await waitFor(() => {
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+      });
+
+      // Act 2: Click undo
+      const undoBtn = screen.getByRole('button', { name: /undo/i });
+      fireEvent.click(undoBtn);
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+        expect(api.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: 'Task 1' }));
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      });
+    });
+
+    it('should support multiple sequential deletions and undo them in reverse LIFO order', async () => {
+      // Arrange
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+        expect(screen.getByText('Task 2')).toBeInTheDocument();
+      });
+
+      // Act 1: Delete Task 1, then Task 2
+      const deleteBtn1 = screen.getByRole('button', { name: /delete task 1/i });
+      fireEvent.click(deleteBtn1);
+      await waitFor(() => expect(screen.queryByText('Task 1')).not.toBeInTheDocument());
+
+      const deleteBtn2 = screen.getByRole('button', { name: /delete task 2/i });
+      fireEvent.click(deleteBtn2);
+      await waitFor(() => expect(screen.queryByText('Task 2')).not.toBeInTheDocument());
+
+      // Act 2: Click undo first time (should restore Task 2)
+      const undoBtn = screen.getByRole('button', { name: /undo/i });
+      fireEvent.click(undoBtn);
+
+      // Assert 2: Task 2 is back, Task 1 is still gone
+      await waitFor(() => {
+        expect(screen.getByText('Task 2')).toBeInTheDocument();
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+      });
+
+      // Act 3: Click undo second time (should restore Task 1)
+      fireEvent.click(undoBtn);
+
+      // Assert 3: Both are back
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+        expect(screen.getByText('Task 2')).toBeInTheDocument();
+      });
+    });
+
+    it('should do nothing and not show an undo button when the undo stack is empty', async () => {
+      // Arrange & Act
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Assert
+      expect(screen.queryByRole('button', { name: /undo/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('should limit the undo stack to a maximum of 10 operations', async () => {
+      // Arrange
+      const elevenTasks = Array.from({ length: 11 }, (_, i) => ({
+        id: `${i + 1}`,
+        title: `Task ${i + 1}`,
+        status: 'todo' as const,
+        priority: 'medium' as const,
+        createdAt: `2025-01-01T00:00:0${i}.000Z`,
+        updatedAt: `2025-01-01T00:00:0${i}.000Z`,
+      }));
+      vi.mocked(api.fetchTasks).mockResolvedValue(elevenTasks);
+
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+        expect(screen.getByText('Task 11')).toBeInTheDocument();
+      });
+
+      // Act 1: Delete all 11 tasks in sequence
+      for (let i = 1; i <= 11; i++) {
+        const deleteBtn = screen.getByRole('button', { name: new RegExp(`delete task ${i}`, 'i') });
+        fireEvent.click(deleteBtn);
+        await waitFor(() => expect(screen.queryByText(`Task ${i}`)).not.toBeInTheDocument());
+      }
+
+      // Act 2: Click undo 10 times (the maximum limit)
+      const undoBtn = screen.getByRole('button', { name: /undo/i });
+      for (let i = 0; i < 10; i++) {
+        fireEvent.click(undoBtn);
+      }
+
+      // Assert
+      await waitFor(() => {
+        // Task 11 down to Task 2 should be restored (10 tasks)
+        expect(screen.getByText('Task 11')).toBeInTheDocument();
+        expect(screen.getByText('Task 2')).toBeInTheDocument();
+        // Task 1 should NOT be restored because it was evicted (11th deletion back)
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+        expect(api.createTask).toHaveBeenCalledTimes(10);
+        expect(api.createTask).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Task 1' }));
+      });
+    });
+
+    it('should not persist the undo stack when the component remounts', async () => {
+      // Arrange
+      const { unmount } = render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Act 1: Delete task
+      const deleteBtn = screen.getByRole('button', { name: /delete task 1/i });
+      fireEvent.click(deleteBtn);
+      await waitFor(() => {
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+      });
+
+      // Act 2: Remount component
+      unmount();
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Assert
+      expect(screen.queryByRole('button', { name: /undo/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('should revert the optimistic deletion and show an error when the API delete request fails', async () => {
+      // Arrange
+      const error = new Error('Failed to delete task');
+      vi.mocked(api.deleteTask).mockRejectedValueOnce(error);
+
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+      });
+
+      // Act
+      const deleteBtn = screen.getByRole('button', { name: /delete task 1/i });
+      fireEvent.click(deleteBtn);
+
+      // Assert
+      await waitFor(() => {
+        // Optimistic UI might temporarily hide it, but it should be reverted and show up again
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+        expect(screen.getByText(/error.*deleting task/i)).toBeInTheDocument();
+      });
+    });
+
+    it('should handle concurrent deletions gracefully and revert only the failed one when one fails', async () => {
+      // Arrange
+      let resolveDelete1: () => void = () => {};
+      let rejectDelete2: (reason: Error) => void = () => {};
+
+      vi.mocked(api.deleteTask).mockImplementation((id) => {
+        if (id === '1') {
+          return new Promise((resolve) => {
+            resolveDelete1 = resolve;
+          });
+        } else {
+          return new Promise((_, reject) => {
+            rejectDelete2 = reject;
+          });
+        }
+      });
+
+      render(<TaskWidget />);
+      await waitFor(() => {
+        expect(screen.getByText('Task 1')).toBeInTheDocument();
+        expect(screen.getByText('Task 2')).toBeInTheDocument();
+      });
+
+      // Act 1: Click delete on both Tasks
+      const deleteBtn1 = screen.getByRole('button', { name: /delete task 1/i });
+      const deleteBtn2 = screen.getByRole('button', { name: /delete task 2/i });
+      fireEvent.click(deleteBtn1);
+      fireEvent.click(deleteBtn2);
+
+      // Both should be optimistically hidden
+      await waitFor(() => {
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+        expect(screen.queryByText('Task 2')).not.toBeInTheDocument();
+      });
+
+      // Act 2: Complete the API requests (Task 1 succeeds, Task 2 fails)
+      resolveDelete1();
+      rejectDelete2(new Error('Failed to delete Task 2'));
+
+      // Assert: Task 1 remains deleted, Task 2 is restored due to failure
+      await waitFor(() => {
+        expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
+        expect(screen.getByText('Task 2')).toBeInTheDocument();
+        expect(screen.getByText(/error.*deleting task/i)).toBeInTheDocument();
+      });
+    });
+  });
 });
